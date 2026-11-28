@@ -136,7 +136,7 @@ The *Write* button (signing through your wallet from the explorer) has not been 
   far too low.
 - **Shanghai at most.** Compile with `evmVersion: shanghai`. Recent solc versions default to Cancun or later. `MCOPY`, `TLOAD` and
   `TSTORE` fail with "invalid opcode" when execution reaches them: in a constructor the deploy fails, elsewhere the calls that run
-  them fail.
+  them fail. Why: see [Why Shanghai, not Cancun or Prague](#why-shanghai-not-cancun-or-prague).
 - **No mempool.** `pending` means `latest`; a transaction is normally included within about a second or refused at once. Send one
   transaction at a time per address and wait for its receipt. If sending times out or answers an error, the transaction may
   still land: look up its hash and the account's nonce before you send it again or sign a replacement.
@@ -147,6 +147,17 @@ The *Write* button (signing through your wallet from the explorer) has not been 
   price. `eth_feeHistory` is not available.
 - **Reverts.** `eth_call` and `eth_estimateGas` return error code 3 with the revert reason. A reverted transaction that is sent
   anyway is included with status 0 and charged only the gas it used.
+
+### Why Shanghai, not Cancun or Prague
+The EVM rules are set by the `eosio.evm` contract on Jungle 4, not by the RPC: the EVM node only replays exactly what the contract
+executes. The contract's `evm_version` setting is 2 on Jungle, and in the EOS EVM code version 0 runs Istanbul while versions 1 to 3
+(the highest) all run Shanghai
+([`eosevm/version.hpp`](https://github.com/VaultaFoundation/silkworm/blob/master/eosevm/version.hpp)). No released version runs
+Cancun or Prague. Getting there would take new EOS EVM releases of both the contract and the node from the Vaulta Foundation;
+the latest are `evm-contract` v2.1.0 and `evm-node` v2.0.0 (October 2025).
+
+EOS EVM mainnet (chain ID 17777) runs the same contract code, but at version 0 (Istanbul, so no `PUSH0`) and with Ethereum's gas
+table (as of November 2026). If you target mainnet, compile for Istanbul there and do not reuse Jungle's gas numbers.
 
 ### Tools
 **Foundry.** `foundry.toml`: `evm_version = "shanghai"`. cast and forge need explicit fees, because they ask for
