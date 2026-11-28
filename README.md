@@ -113,7 +113,47 @@ Send whole multiples of 0.0001 A (the native token has 4 decimals). For the othe
 ### 5. Try contracts from the explorer
 A verified contract's page has *Contract → Read/Write contract*: read functions answer right away, and every function has a
 *Simulate* button (a dry run, nothing is sent). The [test DEX](#test-dex-uniswap-v2) is verified, so you can query its router there.
-The *Write* button (signing through your wallet from the explorer) has not been tested on this explorer yet.
+The *Write* button is switched off on this explorer ("a wallet connector is not configured"): to send a transaction to a
+contract, use Remix as in the next step, or your own tools.
+
+### 6. Deploy, verify and call your own contract (Remix, nothing to install)
+Tested on 2026-11-28 with Remix 2.6.17 and Rabby.
+1. Open [Remix](https://app.remix.live), create a file and paste a contract, for example:
+   ```solidity
+   // SPDX-License-Identifier: MIT
+   pragma solidity 0.8.34;
+
+   contract HelloJungle {
+       string public message = "Hello, Jungle!";
+       address public owner = msg.sender;
+
+       event MessageChanged(address indexed by, string message);
+
+       function setMessage(string calldata newMessage) external {
+           message = newMessage;
+           emit MessageChanged(msg.sender, newMessage);
+       }
+   }
+   ```
+2. *Solidity compiler*: the compiler version must match the `pragma` (otherwise: "Source file requires different compiler
+   version"). Under *Advanced Configurations* set **EVM version: shanghai**. Turn on *Optimization* (200 runs): contract code is
+   expensive here, and for this contract it cut the deploy from 10.2M gas (3.06 A) to 7.6M gas (2.28 A). Write down the version,
+   the EVM version and the optimization settings: verification needs exactly the same. Then *Compile*.
+3. *Deploy & run transactions*: *Environment* → *Browser Extension* and your wallet (for example "Rabby Wallet"). The wallet must be
+   on Jungle EVM Testnet; the account line then shows your address and balance. *Deploy*, and confirm in the wallet.
+4. *Deployed Contracts*: Remix lists the new contract there by itself (*Add Contract* is for contracts deployed elsewhere). Click
+   it to unfold its functions: the orange buttons send transactions (for example `setMessage`, about 30,000 gas), the blue ones only
+   read.
+5. Verify it in the explorer: [Verify & publish contract](https://explorer.evm.jungletestnet.io/contract-verification) →
+   address → *Solidity (Single file)* → the same *Compiler* version (with its commit, for example `v0.8.34+commit.80d5c536`),
+   *EVM Version* `shanghai`, *Optimization enabled* and runs as in Remix, the contract code → *Verify & publish*.
+   - "No contract could be verified with provided data": the code compiled from the form does not match the contract. Check the
+     address and that the source is exactly what you deployed, then the settings; most often the optimization differs.
+   - "Partially verified" is fine: the code matches byte for byte, only the metadata hash at its end differs (it covers file
+     names and the exact source text). A full match needs the same compiler input as Remix used, file names included; the
+     simplest route is *Standard JSON input* (we have not tried that path from Remix yet).
+   - Remix's own messages about Etherscan ("API key not provided") and Sourcify ("Contract not found") can be ignored: those
+     services do not cover this chain.
 
 ## Developers
 
@@ -232,7 +272,8 @@ What the errors mean:
 ### Verifying contracts
 Solidity only: Vyper and Sourcify verification are not available.
 - **In the explorer:** [Verify & publish contract](https://explorer.evm.jungletestnet.io/contract-verification). Use one of the
-  three Solidity methods: flattened source, standard JSON input or multi-part files.
+  three Solidity methods: *Single file* (flattened source), *Standard JSON input* or *Multi-part files*. A walk-through with
+  Remix: [Testers, step 6](#6-deploy-verify-and-call-your-own-contract-remix-nothing-to-install).
 - **With Foundry:**
   ```
   ADDR=0xYourContractAddress
@@ -300,6 +341,8 @@ Uniswap's mainnet value. Swaps cost about 2.35M gas when they write new storage 
 - Block headers report `gasUsed` 0; the gas of each transaction is in its receipt.
 - The *Swap* button of wallets does not work here: it relies on DEX aggregators that do not support chain 15557.
 - Rabby labels a transfer to your own address "Cancel Pending Transaction" on custom networks. This is cosmetic.
+- Remix shows chain 15557 as "EOS EVM Network Testnet" and the balance in "EOS" (from a public chain list; other tools may do the
+  same). It is the same A.
 - MetaMask works although `eth_feeHistory` is not available.
 
 ## Help
