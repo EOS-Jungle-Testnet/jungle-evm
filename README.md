@@ -17,6 +17,7 @@ Testnet tokens have no value. Do not use keys or addresses that hold real funds.
 - [Testers: step by step](#testers-step-by-step)
 - [Developers](#developers)
 - [Bridge reference](#bridge-reference)
+- [Find an EVM transaction on Jungle 4](#find-an-evm-transaction-on-jungle-4)
 - [Test DEX (Uniswap V2)](#test-dex-uniswap-v2)
 - [Known differences and quirks](#known-differences-and-quirks)
 - [Help](#help)
@@ -82,6 +83,7 @@ There is no EVM faucet. Test A comes from Jungle 4 over the bridge:
   transfers*, *Internal txns*, *Logs*, *State* and *Raw trace*. Failed transactions show the revert reason.
 - Bridge deposits show up as coming from `0xbbbbbbbbbbbbbbbbbbbbbbbb5530ea015b900000`, the EVM address of `eosio.evm`. Do not
   send anything to that address: A sent there is lost.
+- To see the same transaction on Jungle 4, see [Find an EVM transaction on Jungle 4](#find-an-evm-transaction-on-jungle-4).
 
 ### 4. Send A back to Jungle 4
 Every Jungle 4 account has an EVM address: `0xbbbbbbbbbbbbbbbbbbbbbbbb` followed by the account name as a 64-bit number (16 hex
@@ -319,6 +321,39 @@ to the contract's own balance and nobody can get it back for you.
     the transaction's `data`; for a send made by a contract, the data of that inner call.
 
 If a rule is broken, Jungle 4 rejects the transaction: it is not included, and the A stays where it was.
+
+## Find an EVM transaction on Jungle 4
+Every EVM transaction is also part of a Jungle 4 transaction: `eosio.evm` records it in an `eosio.evm::evmtx` action whose
+`rlptx` field holds the encoded EVM transaction. Jungle 4 explorers do not index EVM hashes, so look it up by time. You need
+`curl`, `jq` and Foundry's `cast` (see [Tools](#tools)).
+
+1. In the EVM explorer, note the block time of the transaction (UTC).
+2. List the `evmtx` actions of the few seconds up to that time from the Jungle 4 history API (Hyperion). The Jungle 4 block
+   time is slightly earlier than the EVM block time (up to a second in our checks), so set `FROM` a few seconds before the EVM
+   block time and `TO` to the EVM block time:
+   ```bash
+   FROM=2026-11-28T11:39:19
+   TO=2026-11-28T11:39:22
+   J=$(curl -fsS "https://jungle4.cryptolions.io/v2/history/get_actions?filter=eosio.evm:evmtx&after=$FROM&before=$TO&limit=100") &&
+     jq -r '.actions[] | "\(.trx_id) \(.act.data.event[1].rlptx)"' <<<"$J"
+   ```
+   A `curl:` message means the request failed, not that nothing matched. One request returns at most 100 actions: if you get
+   100 lines without a match, narrow the window or fetch the next page with `&skip=100`.
+3. Each line is a Jungle 4 transaction ID and an RLP. Yours is the one whose RLP hashes (Keccak-256) to the EVM transaction
+   hash. Put that hash in `HASH`, in lower case as the explorer shows it; this prints the matching Jungle 4 transaction ID:
+   ```bash
+   HASH=0x1202a36e5d686cc7b2b3751b05ff32b1aa71d6a8b315c1ed975207efbc01de43
+   jq -r '.actions[] | "\(.trx_id) \(.act.data.event[1].rlptx)"' <<<"$J" |
+     while read -r ID RLP; do if [ "$(printf '0x%s' "$RLP" | cast keccak)" = "$HASH" ]; then echo "$ID"; fi; done | grep .
+   ```
+   It exits with status 1 when nothing matches.
+4. Open it in the Jungle 4 explorer: `https://jungle4.cryptolions.io/v2/explore/transaction/<trx_id>`.
+
+What the Jungle 4 transaction holds besides `evmtx`:
+- A transaction sent through the RPC: `eosio.evm::pushtx`, signed by the miner account (`minerlionevm@evmminer`), which pays the
+  Jungle 4 CPU and NET. Your own signature is inside `rlptx`.
+- A bridge deposit: the transfer of `A` to `eosio.evm` with the address in the memo. Here `eosio.evm` builds the EVM
+  transaction itself; it carries no signature of yours.
 
 ## Test DEX (Uniswap V2)
 The official Uniswap V2 contracts, deployed to show that swaps work. There is no web interface; use the contracts directly (for
