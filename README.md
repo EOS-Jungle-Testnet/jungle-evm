@@ -203,19 +203,22 @@ table (as of November 2026). If you target mainnet, compile for Istanbul there a
 
 ### Tools
 **Foundry.** `foundry.toml`: `evm_version = "shanghai"`. cast and forge need explicit fees, because they ask for
-`eth_feeHistory`:
+`eth_feeHistory`. Set `ME` to the sender and `TO` to the recipient; `PRICE` is the current `eth_gasPrice` in wei. `--account`
+uses a keystore made with `cast wallet import`; `--private-key` works too.
 ```
 export ETH_RPC_URL=https://rpc.evm.jungletestnet.io
-ME=0xYourAddress                 # the sender
+ME=0xYourAddress
 TO=0xRecipientAddress
-PRICE=$(cast gas-price)          # eth_gasPrice, in wei
-# --account uses a keystore made with `cast wallet import`; --private-key works too
+PRICE=$(cast gas-price)
 
 cast send --legacy --gas-price "$PRICE" --account mykey "$TO" --value 1ether
-# or EIP-1559: --gas-price "$PRICE" --priority-gas-price 0
+```
+For an EIP-1559 transaction, use `--gas-price "$PRICE" --priority-gas-price 0` instead of `--legacy --gas-price "$PRICE"`.
 
-# deploy: the limit comes from the node (plus headroom), not from a simulation.
-# Constructor arguments follow the bytecode as a signature and values, the same for both commands.
+To deploy, run the first four lines above in the same shell (the transfer is not needed), and take the gas limit from the node
+(plus headroom), not from a simulation. Constructor arguments follow the bytecode as a signature and values, the same for both
+commands:
+```
 CODE=$(jq -r .bytecode.object out/My.sol/My.json)
 GAS=$(cast estimate --from "$ME" --create "$CODE" 'constructor(string,uint256)' 'Name' 1000)
 cast send --legacy --gas-price "$PRICE" --gas-limit $((GAS + GAS / 5)) --account mykey \
