@@ -77,8 +77,8 @@ There is no EVM faucet. Test A comes from Jungle 4 over the bridge:
    [Bridge reference](#bridge-reference).
 
 ### 3. Send A, watch it in the explorer
-- Send A from your wallet like on any EVM chain. Fees are small but the gas amounts are not Ethereum's: sending to an address that
-  has never been used costs **1,150,832 gas (≈ 0.35 A)**, sending to a known address 21,000 gas (0.0063 A). Let the wallet estimate.
+- Send A from your wallet like on any EVM chain. A transfer costs 21,000 gas (0.0063 A at 300 gwei), also to an address that has
+  never been used. Let the wallet estimate.
 - In the explorer, search by address, transaction hash or block number. A transaction page has the tabs *Details*, *Token
   transfers*, *Internal txns*, *Logs*, *State* and *Raw trace*. Failed transactions show the revert reason.
 - Bridge deposits show up as coming from `0xbbbbbbbbbbbbbbbbbbbbbbbb5530ea015b900000`, the EVM address of `eosio.evm`. Do not
@@ -138,8 +138,8 @@ Tested on 2026-11-28 with Remix 2.6.17 and Rabby.
    }
    ```
 2. *Solidity compiler*: the compiler version must match the `pragma` (otherwise: "Source file requires different compiler
-   version"). Under *Advanced Configurations* set **EVM version: shanghai**. Turn on *Optimization* (200 runs): contract code is
-   expensive here, and for this contract it cut the deploy from 10.2M gas (3.06 A) to 7.6M gas (2.28 A). Write down the version,
+   version"). Under *Advanced Configurations* set **EVM version: shanghai**. Turn on *Optimization* (200 runs): it makes the code
+   smaller and the deploy cheaper; with it this contract deploys for about 304,000 gas (≈ 0.09 A). Write down the version,
    the EVM version and the optimization settings: verification needs exactly the same. Then *Compile*.
 3. *Deploy & run transactions*: *Environment* → *Browser Extension* and your wallet (for example "Rabby Wallet"). The wallet must be
    on Jungle EVM Testnet; the account line then shows your address and balance. *Deploy*, and confirm in the wallet.
@@ -160,22 +160,15 @@ Tested on 2026-11-28 with Remix 2.6.17 and Rabby.
 ## Developers
 
 ### Differences from Ethereum that matter
-- **Gas amounts.** The prices of storage and accounts follow EOS RAM, not Ethereum:
-
-  | | Jungle EVM | Ethereum |
-  |---|---|---|
-  | transaction sending value to an address never used before | 21,000 + 1,129,832 | 21,000 |
-  | value sent from a contract to an address never used before | +1,129,832 | +25,000 |
-  | new storage slot | 1,129,476 | 20,000 |
-  | contract code, per byte | 3,256 | 200 |
-  | contract creation charge | 1,973,136 | 32,000 |
-
-  These are the current `eosio.evm` settings. An OpenZeppelin ERC-20 deploy costs about 12.4M gas (≈ 3.7 A). **Always take the
-  gas limit from `eth_estimateGas` on this RPC, and add headroom.** In our tests the estimate matched the gas used, and only the
-  gas used is charged; but if the state changes between the estimate and the transaction, the transaction may need more (a
-  Uniswap swap estimated in the same second as the pool's last update needed 2.26M gas more for two new storage slots). Do not
-  take gas limits from local simulations (for example `forge script` or a local fork): they use Ethereum's gas table and come out
-  far too low.
+- **Gas amounts are Ethereum's since 2026-12-03** (the same `eosio.evm` settings as EOS EVM mainnet): a new storage slot 20,000
+  gas, contract code 200 per byte, contract creation 32,000; a transaction to an address never used before costs nothing extra
+  (value sent from a contract to one costs 25,000 more, as on Ethereum). Older transactions were charged by a table based on the
+  EOS RAM price (a new storage slot 1,129,476 gas, contract code 3,256 per byte), so their receipts show far more gas. The
+  HelloJungle example above deploys for about 304,000 gas, the test DEX's OpenZeppelin ERC-20 (TTX) for about 664,000 (≈ 0.2 A).
+  **Always take the gas limit from `eth_estimateGas` on this RPC, and add headroom.** Only the gas used is charged; if the state
+  changes between the estimate and the transaction (for example, a storage slot that was empty at the estimate is written), the
+  transaction may need more. Local simulations (for example `forge script` or a local fork) run a later hardfork than Shanghai by
+  default, so take the limit from the node.
 - **Shanghai at most.** Compile with `evmVersion: shanghai`. Recent solc versions default to Cancun or later. `MCOPY`, `TLOAD` and
   `TSTORE` fail with "invalid opcode" when execution reaches them: in a constructor the deploy fails, elsewhere the calls that run
   them fail. Why: see [Why Shanghai, not Cancun or Prague](#why-shanghai-not-cancun-or-prague).
@@ -198,8 +191,9 @@ executes. The contract's `evm_version` setting is 2 on Jungle, and in the EOS EV
 Cancun or Prague. Getting there would take new EOS EVM releases of both the contract and the node from the Vaulta Foundation;
 the latest are `evm-contract` v2.1.0 and `evm-node` v2.0.0 (October 2025).
 
-EOS EVM mainnet (chain ID 17777) runs the same contract code, but at version 0 (Istanbul, so no `PUSH0`) and with Ethereum's gas
-table (as of November 2026). If you target mainnet, compile for Istanbul there and do not reuse Jungle's gas numbers.
+EOS EVM mainnet (chain ID 17777) runs the same contract code and, since 2026-12-03, the same gas settings, but at version 0
+(Istanbul: no `PUSH0`, and storage and account access are priced as before Berlin) and at 900 gwei (December 2026). If you target
+mainnet, compile for Istanbul there and take gas limits from its own RPC.
 
 ### Tools
 **Foundry.** `foundry.toml`: `evm_version = "shanghai"`. cast and forge need explicit fees, because they ask for
@@ -305,9 +299,8 @@ Both directions are handled by the `eosio.evm` contract
   `0xbbbb…bbbb5530ea015b900000` (`eosio.evm` itself) keeps it for good.
 - A memo of 1 to 13 characters is not a deposit to the EVM: it is read as a Jungle 4 account name, and the full amount is added
   to that account's balance inside `eosio.evm` (only for accounts with an open balance there; no fee). An empty memo is refused.
-- The deposit is an EVM transfer from `0xbbbb…bbbb5530ea015b900000` with a gas limit of 21,000 (plus the new-account charge for a
-  fresh address). Bridge to a wallet address: a contract that needs more gas to receive makes the Jungle 4 transfer fail (nothing
-  is lost).
+- The deposit is an EVM transfer from `0xbbbb…bbbb5530ea015b900000` with a gas limit of 21,000. Bridge to a wallet address: a
+  contract that needs more gas to receive makes the Jungle 4 transfer fail (nothing is lost).
 - Only `A` is accepted.
 
 **EVM → Jungle 4:** send A to `0xbbbbbbbbbbbbbbbbbbbbbbbb` + the 16 hex digits of the account name. Never send to
@@ -373,7 +366,8 @@ example through the explorer). All of them are verified in the explorer.
 | Pair TTX/WA | `0x0aC3d82435aFbE012F1a419394AE1b0017Be2F27` |
 
 The pair init code hash for `pairFor` (CREATE2) is `0xebbb57b6a690f83ffd539e4da21161871ddb886606cf3be46c5addcbdf6c30a3`, not
-Uniswap's mainnet value. Swaps cost about 2.35M gas when they write new storage slots, otherwise far less.
+Uniswap's mainnet value. A swap of A for TTX costs about 126,000 gas, about 143,000 when the recipient has never held TTX (a new
+storage slot).
 
 ## Known differences and quirks
 - Block headers report `gasUsed` 0; the gas of each transaction is in its receipt.
