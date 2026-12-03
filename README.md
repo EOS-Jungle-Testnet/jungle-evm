@@ -57,6 +57,9 @@ In MetaMask, add a custom network by hand with these values:
 Rabby: add a custom network with the same values. MetaMask and Rabby are tested; other wallets that let you add a custom
 network should work too.
 
+MetaMask may warn that the symbol `A` does not match the expected `EOS`: its public chain list still has the old symbol for
+chain 15557. This is expected here; keep `A`.
+
 ### 2. Get test A
 There is no EVM faucet. Test A comes from Jungle 4 over the bridge:
 1. **A Jungle 4 account.** Create one on the [Jungle Monitor](https://monitor.jungletestnet.io/) (*Account → Create Account*;
