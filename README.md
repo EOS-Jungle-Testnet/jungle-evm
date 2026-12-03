@@ -5,9 +5,8 @@ for the Jungle community. You use it like any EVM chain: MetaMask, Foundry, ethe
 land on Jungle 4 as `eosio.evm::pushtx` actions, and the gas token **A** moves between Jungle 4 accounts and EVM addresses over a
 built-in bridge (a deposit is a token transfer to `eosio.evm`, see [Bridge reference](#bridge-reference)).
 
-> **Status: private preview.** For now the RPC and the explorer answer only allowlisted IP addresses; everyone else gets HTTP 403.
-> A Jungle 4 account or test tokens do not unlock access. To join as a tester, ask the Jungle team (see [Help](#help)) and give
-> your public IPv4 address or your IPv6 /64. Everything below describes the service as it works today.
+> **Status: public** since 2026-11-30. The RPC and the explorer are open to everyone, no sign-up, within the
+> [limits](#rpc) below.
 
 Testnet tokens have no value. Do not use keys or addresses that hold real funds.
 
