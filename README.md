@@ -61,7 +61,11 @@ MetaMask may warn that the symbol `A` does not match the expected `EOS`: its pub
 chain 15557. This is expected here; keep `A`.
 
 ### 2. Get test A
-There is no EVM faucet. Test A comes from Jungle 4 over the bridge:
+**Faucet.** On the [Jungle Monitor](https://monitor.jungletestnet.io/), *Faucet → Get «wrapped» EVM tokens*: paste your
+wallet's `0x…` address. You receive 99.99 A (100 A minus the 0.01 A bridge fee) about a second later, once per address every
+6 hours. A mixed-case address must match its checksum; `0xbbbb…` addresses are refused.
+
+**More A, or A from a Jungle 4 account.** Bridge it from Jungle 4:
 1. **A Jungle 4 account.** Create one on the [Jungle Monitor](https://monitor.jungletestnet.io/) (*Account → Create Account*;
    *Key Pairs → Generate Keys* makes the keys), or in [Anchor](https://anchorwallet.io/networks/jungle4) on the Jungle 4 network.
 2. **Tokens.** On the Monitor, *Faucet → Get «native» tokens*: 100 A, 100 EOS and 100 JUNGLE to the account name you enter,
